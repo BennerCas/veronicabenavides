@@ -66,6 +66,86 @@ if (tiltCard && !prefersReducedMotion) {
   });
 }
 
+/* Dynamic Background: Spotlight + Constellation Network */
+const spotlight = document.querySelector('[data-spotlight]');
+const pointerState = { x: window.innerWidth * 0.5, y: window.innerHeight * 0.35 };
+if (spotlight && !prefersReducedMotion) {
+  window.addEventListener('pointermove', (e) => {
+    pointerState.x = e.clientX;
+    pointerState.y = e.clientY;
+    spotlight.style.transform = `translate3d(${e.clientX - 260}px, ${e.clientY - 260}px, 0)`;
+  }, { passive: true });
+}
+
+const canvas = document.getElementById('bg-constellation');
+if (canvas) {
+  const ctx = canvas.getContext('2d');
+  const nodes = [];
+  const NODE_COUNT = 38;
+
+  const resizeCanvas = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
+
+  for (let i = 0; i < NODE_COUNT; i += 1) {
+    nodes.push({
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: (Math.random() - 0.5) * 0.35,
+      r: 1.3 + Math.random() * 1.5,
+      accent: i % 3 === 0 ? 'rgba(211, 243, 107, 0.55)' : 'rgba(139, 116, 255, 0.45)'
+    });
+  }
+
+  const drawFrame = () => {
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    for (let i = 0; i < nodes.length; i += 1) {
+      const a = nodes[i];
+      if (!prefersReducedMotion) {
+        a.x += a.vx;
+        a.y += a.vy;
+        if (a.x < 0 || a.x > window.innerWidth) a.vx *= -1;
+        if (a.y < 0 || a.y > window.innerHeight) a.vy *= -1;
+      }
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+      ctx.fillStyle = a.accent;
+      ctx.fill();
+
+      for (let j = i + 1; j < nodes.length; j += 1) {
+        const b = nodes[j];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        if (dist < 145) {
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - dist / 145) * 0.11})`;
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+      }
+
+      const pDist = Math.hypot(a.x - pointerState.x, a.y - pointerState.y);
+      if (pDist < 170) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(pointerState.x, pointerState.y);
+        ctx.strokeStyle = `rgba(211, 243, 107, ${(1 - pDist / 170) * 0.22})`;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+      }
+    }
+    if (!prefersReducedMotion) window.requestAnimationFrame(drawFrame);
+  };
+  drawFrame();
+}
+
 /* Interactive Rubric & Signal Inspector */
 const caseData = {
   ab: {
