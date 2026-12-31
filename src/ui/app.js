@@ -386,9 +386,19 @@ if (kgCanvas) {
   let kgHeight = 0;
   let activeFilter = 'all';
   let hoveredNode = null;
-  const pointer = { x: -9999, y: -9999, nx: 0, ny: 0, inside: false };
+  let selectedNode = null;
+  const pointer = {
+    x: -9999,
+    y: -9999,
+    inside: false,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    moved: 0
+  };
   const kgNodes = [];
   const kgEdges = [];
+  const defaultKgHint = 'Arrastra para girar la esfera 3D · Toca o pasa el cursor sobre un nodo';
 
   const initKgNodes = () => {
     kgNodes.length = 0;
@@ -446,21 +456,89 @@ if (kgCanvas) {
   resizeKg();
   window.addEventListener('resize', resizeKg);
 
+  let rotY = 0;
+  let rotX = 0.22;
+  let velY = 0.0045;
+  let velX = 0;
+
+  const findNearestNode = (px, py, maxDist = 30) => {
+    let best = null;
+    let bestDist = maxDist;
+    kgNodes.forEach((node) => {
+      const visible = activeFilter === 'all' || node.cluster === activeFilter;
+      if (!visible || node.pz <= -0.35) return;
+      const d = Math.hypot(node.px - px, node.py - py);
+      if (d < bestDist) {
+        bestDist = d;
+        best = node;
+      }
+    });
+    return best;
+  };
+
+  kgCanvas.addEventListener('pointerdown', (e) => {
+    const rect = kgCanvas.getBoundingClientRect();
+    pointer.x = e.clientX - rect.left;
+    pointer.y = e.clientY - rect.top;
+    pointer.lastX = e.clientX;
+    pointer.lastY = e.clientY;
+    pointer.dragging = true;
+    pointer.inside = true;
+    pointer.moved = 0;
+    velY = 0;
+    velX = 0;
+    if (kgCanvas.setPointerCapture) {
+      kgCanvas.setPointerCapture(e.pointerId);
+    }
+  });
+
   kgCanvas.addEventListener('pointermove', (e) => {
     const rect = kgCanvas.getBoundingClientRect();
     pointer.x = e.clientX - rect.left;
     pointer.y = e.clientY - rect.top;
-    pointer.nx = (pointer.x / rect.width - 0.5) * 2;
-    pointer.ny = (pointer.y / rect.height - 0.5) * 2;
     pointer.inside = true;
+
+    if (pointer.dragging) {
+      const dx = e.clientX - pointer.lastX;
+      const dy = e.clientY - pointer.lastY;
+      pointer.lastX = e.clientX;
+      pointer.lastY = e.clientY;
+      pointer.moved += Math.hypot(dx, dy);
+
+      velY = dx * 0.0075;
+      velX = dy * 0.0075;
+      rotY += velY;
+      rotX = Math.max(-1.25, Math.min(1.25, rotX + velX));
+    }
   });
 
+  const endDrag = (e) => {
+    if (!pointer.dragging) return;
+    pointer.dragging = false;
+    if (kgCanvas.releasePointerCapture && kgCanvas.hasPointerCapture?.(e.pointerId)) {
+      kgCanvas.releasePointerCapture(e.pointerId);
+    }
+    if (pointer.moved < 8) {
+      const tapped = findNearestNode(pointer.x, pointer.y, 34);
+      selectedNode = tapped === selectedNode ? null : tapped;
+      if (kgStatus) {
+        kgStatus.textContent = selectedNode
+          ? `${selectedNode.label} · [${selectedNode.cluster.toUpperCase()}] (toca afuera para soltar)`
+          : defaultKgHint;
+      }
+    }
+  };
+
+  kgCanvas.addEventListener('pointerup', endDrag);
+  kgCanvas.addEventListener('pointercancel', endDrag);
+
   kgCanvas.addEventListener('pointerleave', () => {
+    if (pointer.dragging) return;
     pointer.x = -9999;
     pointer.y = -9999;
     pointer.inside = false;
     hoveredNode = null;
-    if (kgStatus) kgStatus.textContent = 'Pasa el cursor o toca un nodo para explorar conexiones';
+    if (kgStatus && !selectedNode) kgStatus.textContent = defaultKgHint;
   });
 
   kgFilterBtns.forEach((btn) => {
@@ -468,18 +546,19 @@ if (kgCanvas) {
       kgFilterBtns.forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       activeFilter = btn.dataset.kgFilter;
+      if (selectedNode && activeFilter !== 'all' && selectedNode.cluster !== activeFilter) {
+        selectedNode = null;
+        if (kgStatus) kgStatus.textContent = defaultKgHint;
+      }
     });
   });
 
-  let rotY = 0;
-  let rotX = 0.22;
-
   const renderKg = () => {
-    if (!prefersReducedMotion) {
-      const targetVelY = pointer.inside ? pointer.nx * 0.012 : 0.0045;
-      const targetRotX = pointer.inside ? -pointer.ny * 0.45 : 0.22;
-      rotY += targetVelY;
-      rotX += (targetRotX - rotX) * 0.05;
+    if (!prefersReducedMotion && !pointer.dragging) {
+      rotY += velY;
+      rotX = Math.max(-1.25, Math.min(1.25, rotX + velX));
+      velY = velY * 0.94 + 0.004 * 0.06;
+      velX *= 0.92;
     }
 
     kgCtx.clearRect(0, 0, kgWidth, kgHeight);
@@ -538,8 +617,11 @@ if (kgCanvas) {
       }
     });
 
-    if (hoveredNode && kgStatus) {
-      kgStatus.textContent = `${hoveredNode.label} · [${hoveredNode.cluster.toUpperCase()}]`;
+    hoveredNode = pointer.dragging ? null : findNearestNode(pointer.x, pointer.y, 28);
+    const activeNode = hoveredNode || selectedNode;
+
+    if (activeNode && kgStatus) {
+      kgStatus.textContent = `${activeNode.label} · [${activeNode.cluster.toUpperCase()}]`;
     }
 
     // Draw 3D spherical edges
@@ -551,7 +633,7 @@ if (kgCanvas) {
       if (!aVisible || !bVisible) return;
 
       const avgDepth = (a.depthAlpha + b.depthAlpha) * 0.5;
-      const isHighlighted = hoveredNode && (hoveredNode === a || hoveredNode === b);
+      const isHighlighted = activeNode && (activeNode === a || activeNode === b);
 
       kgCtx.beginPath();
       kgCtx.moveTo(a.px, a.py);
@@ -582,23 +664,23 @@ if (kgCanvas) {
 
     sortedNodes.forEach((node) => {
       const visible = activeFilter === 'all' || node.cluster === activeFilter;
-      const isHovered = hoveredNode === node;
+      const isHighlighted = activeNode === node;
       const alpha = visible ? node.depthAlpha : 0.08;
 
       kgCtx.save();
       kgCtx.globalAlpha = alpha;
       kgCtx.beginPath();
-      const nodeRadius = (isHovered ? node.r + 3 : node.r) * node.scale;
+      const nodeRadius = (isHighlighted ? node.r + 3 : node.r) * node.scale;
       kgCtx.arc(node.px, node.py, nodeRadius, 0, Math.PI * 2);
       kgCtx.fillStyle = node.color;
       kgCtx.fill();
 
-      if (visible && (node.pz > -0.25 || isHovered)) {
-        const fontSize = Math.max(9.5, (isHovered ? 12 : 10.2) * Math.min(node.scale, 1.18));
-        kgCtx.font = isHovered
+      if (visible && (node.pz > -0.25 || isHighlighted)) {
+        const fontSize = Math.max(9.5, (isHighlighted ? 12 : 10.2) * Math.min(node.scale, 1.18));
+        kgCtx.font = isHighlighted
           ? `600 ${fontSize.toFixed(1)}px "Manrope", sans-serif`
           : `500 ${fontSize.toFixed(1)}px "DM Mono", monospace`;
-        kgCtx.fillStyle = isHovered ? '#d3f36b' : 'rgba(244, 243, 238, 0.92)';
+        kgCtx.fillStyle = isHighlighted ? '#d3f36b' : 'rgba(244, 243, 238, 0.92)';
         kgCtx.textAlign = 'center';
         kgCtx.textBaseline = 'bottom';
         kgCtx.fillText(node.label, node.px, node.py - nodeRadius - 5);

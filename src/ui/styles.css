@@ -1211,7 +1211,12 @@ p {
   display: block;
   width: 100%;
   height: 100%;
-  cursor: crosshair;
+  touch-action: none;
+  cursor: grab;
+}
+
+#knowledge-graph-canvas:active {
+  cursor: grabbing;
 }
 
 .kg-meta-caption {
