@@ -645,19 +645,19 @@ if (kgCanvas) {
       kgCtx.stroke();
     });
 
-    // Central HITL core
+    // Central VERONICA core
     kgCtx.beginPath();
-    kgCtx.arc(cx, cy, 18, 0, Math.PI * 2);
-    kgCtx.fillStyle = 'rgba(10, 12, 14, 0.88)';
+    kgCtx.arc(cx, cy, 34, 0, Math.PI * 2);
+    kgCtx.fillStyle = 'rgba(10, 12, 14, 0.9)';
     kgCtx.fill();
     kgCtx.lineWidth = 1.8;
     kgCtx.strokeStyle = 'rgba(211, 243, 107, 0.85)';
     kgCtx.stroke();
     kgCtx.fillStyle = '#d3f36b';
-    kgCtx.font = '500 10px "DM Mono", monospace';
+    kgCtx.font = '600 10.5px "DM Mono", monospace';
     kgCtx.textAlign = 'center';
     kgCtx.textBaseline = 'middle';
-    kgCtx.fillText('HITL', cx, cy);
+    kgCtx.fillText('VERONICA', cx, cy);
 
     // Depth-sort back-to-front for true 3D occlusion
     const sortedNodes = [...kgNodes].sort((a, b) => a.pz - b.pz);
