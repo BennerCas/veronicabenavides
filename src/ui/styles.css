@@ -167,39 +167,20 @@ button:focus-visible {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
 }
 
-.brand-badge {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, var(--lime), #9be55b);
-  color: #0a0c0e;
-  font-family: var(--mono);
-  font-weight: 500;
-  font-size: 13px;
+.brand-signature {
+  display: block;
+  height: 38px;
+  width: auto;
+  max-width: 210px;
+  object-fit: contain;
+  transition: transform 0.3s ease-out, opacity 0.3s ease-out;
 }
 
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-
-.brand-text strong {
-  font-size: 13px;
-  letter-spacing: -0.02em;
-}
-
-.brand-text small {
-  font-family: var(--mono);
-  font-size: 10px;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+.brand:hover .brand-signature {
+  transform: scale(1.03);
+  opacity: 0.92;
 }
 
 .nav-links {
