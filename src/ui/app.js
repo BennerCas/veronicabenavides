@@ -285,6 +285,7 @@ const topicDetails = {
 const topicBtns = [...document.querySelectorAll('.topic-btn')];
 const msgPreview = document.querySelector('[data-message-preview]');
 const waLink = document.querySelector('[data-wa-link]');
+const mailtoLink = document.querySelector('[data-mailto-link]');
 if (topicBtns.length && msgPreview && waLink) {
   topicBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -292,11 +293,14 @@ if (topicBtns.length && msgPreview && waLink) {
       btn.classList.add('active');
       const topic = btn.dataset.topic;
       const detail = topicDetails[topic] || '';
+      const plainMessage = `Hola Verónica, nos gustaría conversar sobre una colaboración en ${topic} (${detail}).`;
       msgPreview.innerHTML = `Hola Verónica, nos gustaría conversar sobre una colaboración en <strong>${topic}</strong> (${detail}).`;
-      const encoded = encodeURIComponent(
-        `Hola Verónica, nos gustaría conversar sobre una colaboración en ${topic} (${detail}).`
-      );
+      const encoded = encodeURIComponent(plainMessage);
       waLink.href = `https://wa.me/51936901562?text=${encoded}`;
+      if (mailtoLink) {
+        const subject = encodeURIComponent(`Colaboración en ${topic}`);
+        mailtoLink.href = `mailto:vbenavidesc20@gmail.com?subject=${subject}&body=${encoded}`;
+      }
     });
   });
 }
