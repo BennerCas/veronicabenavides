@@ -386,35 +386,50 @@ if (kgCanvas) {
   let kgHeight = 0;
   let activeFilter = 'all';
   let hoveredNode = null;
-  const pointer = { x: -9999, y: -9999 };
+  const pointer = { x: -9999, y: -9999, nx: 0, ny: 0, inside: false };
   const kgNodes = [];
+  const kgEdges = [];
 
   const initKgNodes = () => {
     kgNodes.length = 0;
-    const cx = kgWidth / 2;
-    const cy = kgHeight / 2;
-    const rx = Math.max(140, kgWidth * 0.38);
-    const ry = Math.max(120, kgHeight * 0.36);
+    kgEdges.length = 0;
+    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+    const total = kgDefinitions.length;
 
     kgDefinitions.forEach(([label, cluster], idx) => {
-      const ring = idx % 2 === 0 ? 0.62 : 0.96;
-      const angle = (idx / kgDefinitions.length) * Math.PI * 2;
-      const x = cx + Math.cos(angle) * rx * ring;
-      const y = cy + Math.sin(angle) * ry * ring;
+      const y = 1 - (idx / (total - 1)) * 2;
+      const rAtY = Math.sqrt(Math.max(0, 1 - y * y));
+      const theta = goldenAngle * idx;
+      const x = Math.cos(theta) * rAtY;
+      const z = Math.sin(theta) * rAtY;
       kgNodes.push({
         id: idx,
         label,
         cluster,
         color: clusterColors[cluster],
-        x,
-        y,
-        baseX: x,
-        baseY: y,
-        phase: idx * 0.45,
-        speed: 0.4 + (idx % 5) * 0.08,
-        r: idx % 4 === 0 ? 5.5 : 4.2
+        ox: x,
+        oy: y,
+        oz: z,
+        px: 0,
+        py: 0,
+        pz: 0,
+        scale: 1,
+        depthAlpha: 1,
+        r: idx % 4 === 0 ? 5.6 : 4.3
       });
     });
+
+    // Connect nearest 3D neighbors on the unit sphere
+    for (let i = 0; i < kgNodes.length; i += 1) {
+      const a = kgNodes[i];
+      for (let j = i + 1; j < kgNodes.length; j += 1) {
+        const b = kgNodes[j];
+        const dist3d = Math.hypot(a.ox - b.ox, a.oy - b.oy, a.oz - b.oz);
+        if (dist3d < 0.82) {
+          kgEdges.push([i, j]);
+        }
+      }
+    }
   };
 
   const resizeKg = () => {
@@ -425,9 +440,9 @@ if (kgCanvas) {
     kgCanvas.width = kgWidth * dpr;
     kgCanvas.height = kgHeight * dpr;
     kgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    initKgNodes();
   };
 
+  initKgNodes();
   resizeKg();
   window.addEventListener('resize', resizeKg);
 
@@ -435,11 +450,15 @@ if (kgCanvas) {
     const rect = kgCanvas.getBoundingClientRect();
     pointer.x = e.clientX - rect.left;
     pointer.y = e.clientY - rect.top;
+    pointer.nx = (pointer.x / rect.width - 0.5) * 2;
+    pointer.ny = (pointer.y / rect.height - 0.5) * 2;
+    pointer.inside = true;
   });
 
   kgCanvas.addEventListener('pointerleave', () => {
     pointer.x = -9999;
     pointer.y = -9999;
+    pointer.inside = false;
     hoveredNode = null;
     if (kgStatus) kgStatus.textContent = 'Pasa el cursor o toca un nodo para explorar conexiones';
   });
@@ -452,26 +471,70 @@ if (kgCanvas) {
     });
   });
 
-  let tick = 0;
+  let rotY = 0;
+  let rotX = 0.22;
+
   const renderKg = () => {
-    tick += 0.015;
+    if (!prefersReducedMotion) {
+      const targetVelY = pointer.inside ? pointer.nx * 0.012 : 0.0045;
+      const targetRotX = pointer.inside ? -pointer.ny * 0.45 : 0.22;
+      rotY += targetVelY;
+      rotX += (targetRotX - rotX) * 0.05;
+    }
+
     kgCtx.clearRect(0, 0, kgWidth, kgHeight);
 
     const cx = kgWidth / 2;
     const cy = kgHeight / 2;
+    const radius = Math.min(kgWidth, kgHeight) * 0.36;
+    const fov = radius * 2.8;
+
+    // Outer subtle sphere aura
+    const sphereGlow = kgCtx.createRadialGradient(cx, cy, radius * 0.15, cx, cy, radius * 1.15);
+    sphereGlow.addColorStop(0, 'rgba(139, 116, 255, 0.12)');
+    sphereGlow.addColorStop(0.75, 'rgba(211, 243, 107, 0.04)');
+    sphereGlow.addColorStop(1, 'rgba(10, 12, 14, 0)');
+    kgCtx.beginPath();
+    kgCtx.arc(cx, cy, radius * 1.15, 0, Math.PI * 2);
+    kgCtx.fillStyle = sphereGlow;
+    kgCtx.fill();
+
+    // Subtle 3D equator & meridian ring
+    kgCtx.beginPath();
+    kgCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    kgCtx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+    kgCtx.lineWidth = 1;
+    kgCtx.stroke();
+
+    const cosY = Math.cos(rotY);
+    const sinY = Math.sin(rotY);
+    const cosX = Math.cos(rotX);
+    const sinX = Math.sin(rotX);
 
     hoveredNode = null;
-    let bestDist = 26;
+    let bestDist = 28;
 
     kgNodes.forEach((node) => {
-      if (!prefersReducedMotion) {
-        node.x = node.baseX + Math.cos(tick * node.speed + node.phase) * 10;
-        node.y = node.baseY + Math.sin(tick * node.speed + node.phase * 1.3) * 8;
-      }
-      const d = Math.hypot(node.x - pointer.x, node.y - pointer.y);
-      if (d < bestDist && (activeFilter === 'all' || node.cluster === activeFilter)) {
-        bestDist = d;
-        hoveredNode = node;
+      // Rotate around Y then X
+      const x1 = node.ox * cosY - node.oz * sinY;
+      const z1 = node.ox * sinY + node.oz * cosY;
+      const y2 = node.oy * cosX - z1 * sinX;
+      const z2 = node.oy * sinX + z1 * cosX;
+
+      const scale = fov / (fov - z2 * radius);
+      node.px = cx + x1 * radius * scale;
+      node.py = cy + y2 * radius * scale;
+      node.pz = z2;
+      node.scale = scale;
+      node.depthAlpha = 0.22 + ((z2 + 1) / 2) * 0.78;
+
+      const visible = activeFilter === 'all' || node.cluster === activeFilter;
+      if (visible && z2 > -0.35) {
+        const d = Math.hypot(node.px - pointer.x, node.py - pointer.y);
+        if (d < bestDist) {
+          bestDist = d;
+          hoveredNode = node;
+        }
       }
     });
 
@@ -479,46 +542,34 @@ if (kgCanvas) {
       kgStatus.textContent = `${hoveredNode.label} · [${hoveredNode.cluster.toUpperCase()}]`;
     }
 
-    // Edges between neighboring nodes and cluster links
-    for (let i = 0; i < kgNodes.length; i += 1) {
+    // Draw 3D spherical edges
+    kgEdges.forEach(([i, j]) => {
       const a = kgNodes[i];
+      const b = kgNodes[j];
       const aVisible = activeFilter === 'all' || a.cluster === activeFilter;
-      if (!aVisible) continue;
+      const bVisible = activeFilter === 'all' || b.cluster === activeFilter;
+      if (!aVisible || !bVisible) return;
 
-      // Subtle hub connection
+      const avgDepth = (a.depthAlpha + b.depthAlpha) * 0.5;
+      const isHighlighted = hoveredNode && (hoveredNode === a || hoveredNode === b);
+
       kgCtx.beginPath();
-      kgCtx.moveTo(cx, cy);
-      kgCtx.lineTo(a.x, a.y);
-      kgCtx.strokeStyle = hoveredNode === a ? 'rgba(211, 243, 107, 0.45)' : 'rgba(255, 255, 255, 0.045)';
-      kgCtx.lineWidth = hoveredNode === a ? 1.4 : 0.7;
+      kgCtx.moveTo(a.px, a.py);
+      kgCtx.lineTo(b.px, b.py);
+      kgCtx.strokeStyle = isHighlighted
+        ? 'rgba(211, 243, 107, 0.78)'
+        : `rgba(139, 116, 255, ${(avgDepth * 0.28).toFixed(3)})`;
+      kgCtx.lineWidth = isHighlighted ? 1.5 : 0.85;
       kgCtx.stroke();
+    });
 
-      for (let j = i + 1; j < kgNodes.length; j += 1) {
-        const b = kgNodes[j];
-        const bVisible = activeFilter === 'all' || b.cluster === activeFilter;
-        if (!bVisible) continue;
-
-        const sameCluster = a.cluster === b.cluster && Math.abs(i - j) <= 3;
-        const closeDist = Math.hypot(a.x - b.x, a.y - b.y) < 125;
-        if (!sameCluster && !closeDist) continue;
-
-        const isHighlighted = hoveredNode && (hoveredNode === a || hoveredNode === b);
-        kgCtx.beginPath();
-        kgCtx.moveTo(a.x, a.y);
-        kgCtx.lineTo(b.x, b.y);
-        kgCtx.strokeStyle = isHighlighted ? 'rgba(211, 243, 107, 0.65)' : 'rgba(139, 116, 255, 0.16)';
-        kgCtx.lineWidth = isHighlighted ? 1.5 : 0.8;
-        kgCtx.stroke();
-      }
-    }
-
-    // Central Hub Node
+    // Central HITL core
     kgCtx.beginPath();
     kgCtx.arc(cx, cy, 18, 0, Math.PI * 2);
-    kgCtx.fillStyle = 'rgba(10, 12, 14, 0.9)';
+    kgCtx.fillStyle = 'rgba(10, 12, 14, 0.88)';
     kgCtx.fill();
-    kgCtx.lineWidth = 2;
-    kgCtx.strokeStyle = '#d3f36b';
+    kgCtx.lineWidth = 1.8;
+    kgCtx.strokeStyle = 'rgba(211, 243, 107, 0.85)';
     kgCtx.stroke();
     kgCtx.fillStyle = '#d3f36b';
     kgCtx.font = '500 10px "DM Mono", monospace';
@@ -526,25 +577,31 @@ if (kgCanvas) {
     kgCtx.textBaseline = 'middle';
     kgCtx.fillText('HITL', cx, cy);
 
-    // Draw 40 Semantic Nodes + Labels
-    kgNodes.forEach((node) => {
+    // Depth-sort back-to-front for true 3D occlusion
+    const sortedNodes = [...kgNodes].sort((a, b) => a.pz - b.pz);
+
+    sortedNodes.forEach((node) => {
       const visible = activeFilter === 'all' || node.cluster === activeFilter;
       const isHovered = hoveredNode === node;
-      const alpha = visible ? 1 : 0.12;
+      const alpha = visible ? node.depthAlpha : 0.08;
 
       kgCtx.save();
       kgCtx.globalAlpha = alpha;
       kgCtx.beginPath();
-      kgCtx.arc(node.x, node.y, isHovered ? node.r + 3 : node.r, 0, Math.PI * 2);
+      const nodeRadius = (isHovered ? node.r + 3 : node.r) * node.scale;
+      kgCtx.arc(node.px, node.py, nodeRadius, 0, Math.PI * 2);
       kgCtx.fillStyle = node.color;
       kgCtx.fill();
 
-      if (visible) {
-        kgCtx.font = isHovered ? '600 11.5px "Manrope", sans-serif' : '500 10px "DM Mono", monospace';
-        kgCtx.fillStyle = isHovered ? '#d3f36b' : 'rgba(244, 243, 238, 0.85)';
+      if (visible && (node.pz > -0.25 || isHovered)) {
+        const fontSize = Math.max(9.5, (isHovered ? 12 : 10.2) * Math.min(node.scale, 1.18));
+        kgCtx.font = isHovered
+          ? `600 ${fontSize.toFixed(1)}px "Manrope", sans-serif`
+          : `500 ${fontSize.toFixed(1)}px "DM Mono", monospace`;
+        kgCtx.fillStyle = isHovered ? '#d3f36b' : 'rgba(244, 243, 238, 0.92)';
         kgCtx.textAlign = 'center';
         kgCtx.textBaseline = 'bottom';
-        kgCtx.fillText(node.label, node.x, node.y - 8);
+        kgCtx.fillText(node.label, node.px, node.py - nodeRadius - 5);
       }
       kgCtx.restore();
     });
