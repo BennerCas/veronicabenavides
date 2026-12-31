@@ -293,8 +293,8 @@ if (topicBtns.length && msgPreview && waLink) {
       btn.classList.add('active');
       const topic = btn.dataset.topic;
       const detail = topicDetails[topic] || '';
-      const plainMessage = `Hola Verónica, nos gustaría conversar sobre una colaboración en ${topic} (${detail}).`;
-      msgPreview.innerHTML = `Hola Verónica, nos gustaría conversar sobre una colaboración en <strong>${topic}</strong> (${detail}).`;
+      const plainMessage = `Hola Veronica, nos gustaría conversar sobre una colaboración en ${topic} (${detail}).`;
+      msgPreview.innerHTML = `Hola Veronica, nos gustaría conversar sobre una colaboración en <strong>${topic}</strong> (${detail}).`;
       const encoded = encodeURIComponent(plainMessage);
       waLink.href = `https://wa.me/51936901562?text=${encoded}`;
       if (mailtoLink) {
