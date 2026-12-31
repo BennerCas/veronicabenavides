@@ -1142,6 +1142,101 @@ p {
   gap: 10px;
 }
 
+/* 07 · Knowledge Graph */
+.kg-glass {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  backdrop-filter: blur(18px);
+  overflow: hidden;
+  box-shadow: var(--shadow-soft);
+}
+
+.kg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.kg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.kg-filter {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: all 0.3s ease-out;
+}
+
+.kg-filter:hover {
+  color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.kg-filter.active {
+  background: var(--lime);
+  color: #0a0c0e;
+  border-color: var(--lime);
+  font-weight: 500;
+}
+
+.kg-status {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--lime);
+}
+
+.kg-canvas-wrap {
+  position: relative;
+  width: 100%;
+  height: clamp(460px, 60vh, 640px);
+  background: radial-gradient(circle at 50% 50%, rgba(139, 116, 255, 0.1), rgba(10, 12, 14, 0.65) 72%);
+}
+
+#knowledge-graph-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.kg-meta-caption {
+  padding: 18px 24px;
+  border-top: 1px solid var(--border);
+  background: rgba(10, 12, 14, 0.65);
+}
+
+.kg-meta-label {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--violet);
+  margin-bottom: 8px;
+}
+
+.kg-meta-terms {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
 /* Footer */
 .site-footer {
   display: flex;

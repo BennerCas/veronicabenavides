@@ -322,3 +322,235 @@ if (copyBtn) {
     }
   });
 }
+
+/* Interactive Knowledge Graph (40 Semantic Nodes) */
+const kgCanvas = document.getElementById('knowledge-graph-canvas');
+const kgStatus = document.querySelector('[data-kg-status]');
+const kgFilterBtns = [...document.querySelectorAll('[data-kg-filter]')];
+if (kgCanvas) {
+  const kgCtx = kgCanvas.getContext('2d');
+  const clusterColors = {
+    alignment: '#d3f36b',
+    prompting: '#8b74ff',
+    evaluation: '#38bdf8',
+    localization: '#f4f3ee'
+  };
+
+  const kgDefinitions = [
+    ['AI Training', 'alignment'],
+    ['RLHF', 'alignment'],
+    ['Synthetic Data Generation', 'alignment'],
+    ['Fine-Tuning Support', 'alignment'],
+    ['Active Learning Loops', 'alignment'],
+    ['Human-AI Collaboration', 'alignment'],
+    ['Multimodal Data Labeling', 'alignment'],
+    ['Latent Space Analysis', 'alignment'],
+    ['Domain Specific Taxonomy', 'alignment'],
+    ['Data Pipeline Auditing', 'alignment'],
+
+    ['Prompt Engineering', 'prompting'],
+    ['Edge-Case Design', 'prompting'],
+    ['Adversarial Prompting', 'prompting'],
+    ['Instruction Following', 'prompting'],
+    ['Few-Shot Prompting', 'prompting'],
+    ['Multi-Turn Conversation Flow', 'prompting'],
+    ['User Intent Mapping', 'prompting'],
+    ['Negative Constraint Enforcement', 'prompting'],
+    ['Prompt Optimization Pipeline', 'prompting'],
+    ['Persona Consistency Check', 'prompting'],
+
+    ['Rubric Scoring', 'evaluation'],
+    ['Model Hallucination Detection', 'evaluation'],
+    ['Fact-Checking with Sources', 'evaluation'],
+    ['Zero-Shot Evaluation', 'evaluation'],
+    ['Semantic Similarity Scoring', 'evaluation'],
+    ['Quality Assurance Protocols', 'evaluation'],
+    ['Rationale Justification', 'evaluation'],
+    ['Consistency Calibration', 'evaluation'],
+    ['Edge-Case Identification', 'evaluation'],
+    ['Output Verification Protocol', 'evaluation'],
+
+    ['es-LATAM Localization', 'localization'],
+    ['Cultural Context Verification', 'localization'],
+    ['Cross-Lingual Alignment', 'localization'],
+    ['Standard Spanish vs Regionalisms', 'localization'],
+    ['Bias Mitigation', 'localization'],
+    ['Tone and Style Adaptation', 'localization'],
+    ['Linguistic Precision', 'localization'],
+    ['Conversational Naturalness', 'localization'],
+    ['Technical Translation Review', 'localization'],
+    ['Cross-Cultural Sensitivity', 'localization']
+  ];
+
+  let kgWidth = 0;
+  let kgHeight = 0;
+  let activeFilter = 'all';
+  let hoveredNode = null;
+  const pointer = { x: -9999, y: -9999 };
+  const kgNodes = [];
+
+  const initKgNodes = () => {
+    kgNodes.length = 0;
+    const cx = kgWidth / 2;
+    const cy = kgHeight / 2;
+    const rx = Math.max(140, kgWidth * 0.38);
+    const ry = Math.max(120, kgHeight * 0.36);
+
+    kgDefinitions.forEach(([label, cluster], idx) => {
+      const ring = idx % 2 === 0 ? 0.62 : 0.96;
+      const angle = (idx / kgDefinitions.length) * Math.PI * 2;
+      const x = cx + Math.cos(angle) * rx * ring;
+      const y = cy + Math.sin(angle) * ry * ring;
+      kgNodes.push({
+        id: idx,
+        label,
+        cluster,
+        color: clusterColors[cluster],
+        x,
+        y,
+        baseX: x,
+        baseY: y,
+        phase: idx * 0.45,
+        speed: 0.4 + (idx % 5) * 0.08,
+        r: idx % 4 === 0 ? 5.5 : 4.2
+      });
+    });
+  };
+
+  const resizeKg = () => {
+    const rect = kgCanvas.parentElement.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    kgWidth = rect.width;
+    kgHeight = rect.height;
+    kgCanvas.width = kgWidth * dpr;
+    kgCanvas.height = kgHeight * dpr;
+    kgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    initKgNodes();
+  };
+
+  resizeKg();
+  window.addEventListener('resize', resizeKg);
+
+  kgCanvas.addEventListener('pointermove', (e) => {
+    const rect = kgCanvas.getBoundingClientRect();
+    pointer.x = e.clientX - rect.left;
+    pointer.y = e.clientY - rect.top;
+  });
+
+  kgCanvas.addEventListener('pointerleave', () => {
+    pointer.x = -9999;
+    pointer.y = -9999;
+    hoveredNode = null;
+    if (kgStatus) kgStatus.textContent = 'Pasa el cursor o toca un nodo para explorar conexiones';
+  });
+
+  kgFilterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      kgFilterBtns.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeFilter = btn.dataset.kgFilter;
+    });
+  });
+
+  let tick = 0;
+  const renderKg = () => {
+    tick += 0.015;
+    kgCtx.clearRect(0, 0, kgWidth, kgHeight);
+
+    const cx = kgWidth / 2;
+    const cy = kgHeight / 2;
+
+    hoveredNode = null;
+    let bestDist = 26;
+
+    kgNodes.forEach((node) => {
+      if (!prefersReducedMotion) {
+        node.x = node.baseX + Math.cos(tick * node.speed + node.phase) * 10;
+        node.y = node.baseY + Math.sin(tick * node.speed + node.phase * 1.3) * 8;
+      }
+      const d = Math.hypot(node.x - pointer.x, node.y - pointer.y);
+      if (d < bestDist && (activeFilter === 'all' || node.cluster === activeFilter)) {
+        bestDist = d;
+        hoveredNode = node;
+      }
+    });
+
+    if (hoveredNode && kgStatus) {
+      kgStatus.textContent = `${hoveredNode.label} · [${hoveredNode.cluster.toUpperCase()}]`;
+    }
+
+    // Edges between neighboring nodes and cluster links
+    for (let i = 0; i < kgNodes.length; i += 1) {
+      const a = kgNodes[i];
+      const aVisible = activeFilter === 'all' || a.cluster === activeFilter;
+      if (!aVisible) continue;
+
+      // Subtle hub connection
+      kgCtx.beginPath();
+      kgCtx.moveTo(cx, cy);
+      kgCtx.lineTo(a.x, a.y);
+      kgCtx.strokeStyle = hoveredNode === a ? 'rgba(211, 243, 107, 0.45)' : 'rgba(255, 255, 255, 0.045)';
+      kgCtx.lineWidth = hoveredNode === a ? 1.4 : 0.7;
+      kgCtx.stroke();
+
+      for (let j = i + 1; j < kgNodes.length; j += 1) {
+        const b = kgNodes[j];
+        const bVisible = activeFilter === 'all' || b.cluster === activeFilter;
+        if (!bVisible) continue;
+
+        const sameCluster = a.cluster === b.cluster && Math.abs(i - j) <= 3;
+        const closeDist = Math.hypot(a.x - b.x, a.y - b.y) < 125;
+        if (!sameCluster && !closeDist) continue;
+
+        const isHighlighted = hoveredNode && (hoveredNode === a || hoveredNode === b);
+        kgCtx.beginPath();
+        kgCtx.moveTo(a.x, a.y);
+        kgCtx.lineTo(b.x, b.y);
+        kgCtx.strokeStyle = isHighlighted ? 'rgba(211, 243, 107, 0.65)' : 'rgba(139, 116, 255, 0.16)';
+        kgCtx.lineWidth = isHighlighted ? 1.5 : 0.8;
+        kgCtx.stroke();
+      }
+    }
+
+    // Central Hub Node
+    kgCtx.beginPath();
+    kgCtx.arc(cx, cy, 18, 0, Math.PI * 2);
+    kgCtx.fillStyle = 'rgba(10, 12, 14, 0.9)';
+    kgCtx.fill();
+    kgCtx.lineWidth = 2;
+    kgCtx.strokeStyle = '#d3f36b';
+    kgCtx.stroke();
+    kgCtx.fillStyle = '#d3f36b';
+    kgCtx.font = '500 10px "DM Mono", monospace';
+    kgCtx.textAlign = 'center';
+    kgCtx.textBaseline = 'middle';
+    kgCtx.fillText('HITL', cx, cy);
+
+    // Draw 40 Semantic Nodes + Labels
+    kgNodes.forEach((node) => {
+      const visible = activeFilter === 'all' || node.cluster === activeFilter;
+      const isHovered = hoveredNode === node;
+      const alpha = visible ? 1 : 0.12;
+
+      kgCtx.save();
+      kgCtx.globalAlpha = alpha;
+      kgCtx.beginPath();
+      kgCtx.arc(node.x, node.y, isHovered ? node.r + 3 : node.r, 0, Math.PI * 2);
+      kgCtx.fillStyle = node.color;
+      kgCtx.fill();
+
+      if (visible) {
+        kgCtx.font = isHovered ? '600 11.5px "Manrope", sans-serif' : '500 10px "DM Mono", monospace';
+        kgCtx.fillStyle = isHovered ? '#d3f36b' : 'rgba(244, 243, 238, 0.85)';
+        kgCtx.textAlign = 'center';
+        kgCtx.textBaseline = 'bottom';
+        kgCtx.fillText(node.label, node.x, node.y - 8);
+      }
+      kgCtx.restore();
+    });
+
+    if (!prefersReducedMotion) window.requestAnimationFrame(renderKg);
+  };
+
+  renderKg();
+}
