@@ -1215,26 +1215,15 @@ p {
 }
 
 .kg-meta-caption {
-  padding: 18px 24px;
-  border-top: 1px solid var(--border);
-  background: rgba(10, 12, 14, 0.65);
-}
-
-.kg-meta-label {
-  display: inline-block;
-  font-family: var(--mono);
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  color: var(--violet);
-  margin-bottom: 8px;
-}
-
-.kg-meta-terms {
-  margin: 0;
-  font-family: var(--mono);
-  font-size: 11.5px;
-  line-height: 1.65;
-  color: var(--muted);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Footer */
